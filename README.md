@@ -651,6 +651,8 @@ docker compose exec -T app wget -qO- localhost:9091/actuator/prometheus | grep '
 
 ## Сценарий проверки лабы
 
+> Как объяснить преподавателю, что сделано и как это работает, — в [`docs/lab9/LAB9_DEFENSE.md`](docs/lab9/LAB9_DEFENSE.md).
+
 Нужен только Docker. 5–10 минут, команды выполняются в папке проекта.
 
 1. **Задание 2 — запуск с нуля.** `cp .env.example .env`, заполнить секреты, `docker compose up --build -d`.
@@ -707,6 +709,7 @@ docker compose exec -T app wget -qO- localhost:9091/actuator/prometheus | grep '
 
 | Файл | О чём |
 |---|---|
+| [`docs/lab9/LAB9_DEFENSE.md`](docs/lab9/LAB9_DEFENSE.md) | **как защитить ЛР 9**: суть простыми словами, как работает каждое задание, план показа, вопросы преподавателя с ответами |
 | [`docs/lab9/LAB9_COMPLETE_GUIDE.md`](docs/lab9/LAB9_COMPLETE_GUIDE.md) | полное руководство ЛР 9: по главе на задание, решения, замеры, тесты |
 | [`docs/lab9/API_EXAMPLES.md`](docs/lab9/API_EXAMPLES.md) | все эндпоинты, Actuator, журнал и веб-страницы с реальными ответами |
 | [`docs/lab9/LAB9_ANSWERS.md`](docs/lab9/LAB9_ANSWERS.md) | ответы на контрольные вопросы ЛР 9 |
