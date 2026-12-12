@@ -28,3 +28,6 @@ storage/
 
 # Локальный журнал работ агентов (может содержать детали окружения)
 LOGS.md
+
+# Postman: окружение с паролем админа
+postman/*.postman_environment.json

@@ -1,0 +1,1441 @@
+{
+  "info": {
+    "name": "Library — ЛР 9 (задания 1–8 + доп.)",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json",
+    "description": "Запросы по заданиям ЛР 9. Нужны два экземпляра: контейнер (docker compose up -d, адрес {{dockerUrl}}, профиль prod) и приложение из IDEA/Maven в профиле dev на {{baseUrl}} (SPRING_PROFILES_ACTIVE=dev, server.port=8099; оба смотрят в одну БД контейнера). В prod Actuator слушает порт 9091, который на хост не публикуется (так решено в ЛР 9), поэтому HTTP-проверки Actuator и метрик идут к dev-экземпляру. Задания 1, 2 и 8 в основном вне HTTP: что запускать в терминале, написано в описании папки. Bearer {{adminToken}} задан на уровне коллекции."
+  },
+  "auth": {
+    "type": "bearer",
+    "bearer": [
+      {
+        "key": "token",
+        "value": "{{adminToken}}",
+        "type": "string"
+      }
+    ]
+  },
+  "event": [
+    {
+      "listen": "prerequest",
+      "script": {
+        "exec": [
+          "if (!pm.collectionVariables.get('runId') || pm.info.requestName.startsWith('00')) {",
+          "  pm.collectionVariables.set('runId', String(Date.now() % 100000).padStart(5, '0'));",
+          "}"
+        ],
+        "type": "text/javascript"
+      }
+    }
+  ],
+  "variable": [
+    {
+      "key": "runId",
+      "value": ""
+    },
+    {
+      "key": "adminToken",
+      "value": ""
+    },
+    {
+      "key": "dockerToken",
+      "value": ""
+    },
+    {
+      "key": "readerToken",
+      "value": ""
+    },
+    {
+      "key": "readerCard",
+      "value": ""
+    },
+    {
+      "key": "libToken",
+      "value": ""
+    },
+    {
+      "key": "loanIsbn",
+      "value": ""
+    },
+    {
+      "key": "detailsIsbn",
+      "value": ""
+    },
+    {
+      "key": "issuedBefore",
+      "value": ""
+    },
+    {
+      "key": "rejectedBefore",
+      "value": ""
+    },
+    {
+      "key": "timerBefore",
+      "value": ""
+    }
+  ],
+  "item": [
+    {
+      "name": "0. Подготовка",
+      "description": "Токены ADMIN (dev и контейнер), библиотекарь, читатель, книга с одним экземпляром.",
+      "item": [
+        {
+          "name": "00 Вход админа (dev)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/auth/login",
+            "description": "Токен ADMIN dev-экземпляра.",
+            "auth": {
+              "type": "noauth"
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"username\": \"{{adminUsername}}\",\n  \"password\": \"{{adminPassword}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('статус 200', () => pm.expect(pm.response.code).to.be.oneOf([200]));",
+                  "if (pm.response.code < 300) pm.collectionVariables.set('adminToken', pm.response.json().accessToken);"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ]
+        },
+        {
+          "name": "01 Вход админа (контейнер)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{dockerUrl}}/api/auth/login",
+            "description": "Тот же админ, но токен выписан контейнером.",
+            "auth": {
+              "type": "noauth"
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"username\": \"{{adminUsername}}\",\n  \"password\": \"{{adminPassword}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('статус 200', () => pm.expect(pm.response.code).to.be.oneOf([200]));",
+                  "if (pm.response.code < 300) pm.collectionVariables.set('dockerToken', pm.response.json().accessToken);"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ]
+        },
+        {
+          "name": "02 Библиотекарь",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/admin/librarians",
+            "description": "Нужен для проверки «метрики — только ADMIN».",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"username\": \"lib9_{{runId}}\",\n  \"password\": \"Lab9pass123\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('статус 201', () => pm.expect(pm.response.code).to.be.oneOf([201]));"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ]
+        },
+        {
+          "name": "03 Вход библиотекаря",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/auth/login",
+            "description": "Токен LIBRARIAN.",
+            "auth": {
+              "type": "noauth"
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"username\": \"lib9_{{runId}}\",\n  \"password\": \"Lab9pass123\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('статус 200', () => pm.expect(pm.response.code).to.be.oneOf([200]));",
+                  "if (pm.response.code < 300) pm.collectionVariables.set('libToken', pm.response.json().accessToken);"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ]
+        },
+        {
+          "name": "04 Регистрация читателя",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/auth/register",
+            "description": "Читатель категории STUDENT — по ней тег метрики выдач.",
+            "auth": {
+              "type": "noauth"
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"username\": \"lab9_{{runId}}\",\n  \"password\": \"Lab9pass123\",\n  \"fullName\": \"Читатель ЛР9\",\n  \"category\": \"STUDENT\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('статус 201', () => pm.expect(pm.response.code).to.be.oneOf([201]));",
+                  "if (pm.response.code < 300) pm.collectionVariables.set('readerCard', pm.response.json().cardNumber);"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ]
+        },
+        {
+          "name": "05 Книга с одним экземпляром",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/books",
+            "description": "Для метрик выдачи и отказа no_copies.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"isbn\": \"{{loanIsbn}}\",\n  \"title\": \"Метрики ЛР9 {{runId}}\",\n  \"authors\": [\n    \"Автор ЛР9\"\n  ],\n  \"year\": 2024,\n  \"copies\": 1\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "exec": [
+                  "pm.collectionVariables.set('loanIsbn', '9789' + pm.collectionVariables.get('runId') + String(Math.floor(Math.random()*10000)).padStart(4,'0'));"
+                ],
+                "type": "text/javascript"
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('статус 201', () => pm.expect(pm.response.code).to.be.oneOf([201]));"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Задание 1. Образ Docker",
+      "description": "Dockerfile: сборка на eclipse-temurin:21-jdk (./mvnw package -DskipTests), итоговый образ на JRE 21; слои Spring Boot (java -Djarmode=tools -jar app.jar extract --layers --launcher), зависимости копируются раньше кода; пользователь не root. Проверка в терминале: docker images (размер ≤ 300 МБ); docker compose exec app id (uid не 0); time docker compose build app — первая и повторная сборка после правки одного класса.",
+      "item": [
+        {
+          "name": "1.1 Приложение из образа отвечает",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{dockerUrl}}/api/books?size=1",
+            "description": "Контейнер, собранный из Dockerfile, обслуживает API на {{dockerUrl}}.",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{dockerToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('статус 200', () => pm.expect(pm.response.code).to.be.oneOf([200]));",
+                  "pm.test('страница книг', () => pm.expect(pm.response.json()).to.include.keys('content', 'totalElements'));"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Задание 2. Запуск через Docker Compose",
+      "description": "compose.yaml: db (healthcheck pg_isready) → app (depends_on: condition: service_healthy, env_file .env, именованный том для storage). docker compose ps — у db и app статус healthy. Данные переживают перезапуск: docker compose restart, затем 2.2 снова находит книгу. .env.example перечисляет все переменные с описанием, .env не в git.",
+      "item": [
+        {
+          "name": "2.1 Книга в БД контейнера",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{dockerUrl}}/api/books",
+            "description": "Создаём книгу через контейнер. 409 тоже нормально: dev-экземпляр работает с той же БД.",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{dockerToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"isbn\": \"{{loanIsbn}}\",\n  \"title\": \"Метрики ЛР9 {{runId}}\",\n  \"authors\": [\n    \"Автор ЛР9\"\n  ],\n  \"year\": 2024,\n  \"copies\": 1\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('статус 201/409', () => pm.expect(pm.response.code).to.be.oneOf([201, 409]));"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ]
+        },
+        {
+          "name": "2.2 Книга читается из контейнера",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{dockerUrl}}/api/books/{{loanIsbn}}",
+            "description": "После docker compose restart запрос даёт тот же ответ.",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{dockerToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('статус 200', () => pm.expect(pm.response.code).to.be.oneOf([200]));",
+                  "pm.test('та же книга', () => pm.expect(pm.response.json().isbn).to.eql(pm.collectionVariables.get('loanIsbn')));"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ]
+        },
+        {
+          "name": "2.3 Обложка в именованном томе",
+          "request": {
+            "method": "PUT",
+            "header": [],
+            "url": "{{dockerUrl}}/api/books/{{loanIsbn}}/cover",
+            "description": "Файл ложится в каталог хранения контейнера — это именованный том, он переживает пересоздание контейнера.",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{dockerToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "formdata",
+              "formdata": [
+                {
+                  "key": "file",
+                  "type": "file",
+                  "src": "cover.png"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('статус 204', () => pm.expect(pm.response.code).to.be.oneOf([204]));"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ]
+        },
+        {
+          "name": "2.4 Обложка читается",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{dockerUrl}}/api/books/{{loanIsbn}}/cover",
+            "description": "Файл отдаётся из тома.",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{dockerToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('статус 200', () => pm.expect(pm.response.code).to.be.oneOf([200]));",
+                  "pm.test('image/png', () => pm.expect(pm.response.headers.get('Content-Type')).to.include('image/png'));"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Задание 3. Профили",
+      "description": "application-dev.properties: SQL в журнал, DEBUG для kg.course.library, Swagger включён. application-prod.properties: без SQL, INFO, springdoc.api-docs.enabled=false, springdoc.swagger-ui.enabled=false, журнал JSON (ECS). Профиль — SPRING_PROFILES_ACTIVE, в контейнере prod.",
+      "item": [
+        {
+          "name": "3.1 dev: описание API открыто",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/v3/api-docs",
+            "description": "springdoc включён в dev.",
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('статус 200', () => pm.expect(pm.response.code).to.be.oneOf([200]));",
+                  "pm.test('это OpenAPI', () => pm.expect(pm.response.json()).to.have.property('openapi'));"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ]
+        },
+        {
+          "name": "3.2 dev: Swagger UI открыт",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "text/html"
+              }
+            ],
+            "url": "{{baseUrl}}/swagger-ui/index.html",
+            "description": "Страница Swagger UI.",
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('статус 200', () => pm.expect(pm.response.code).to.be.oneOf([200]));",
+                  "pm.test('есть «swagger»', () => pm.expect(pm.response.text()).to.include(\"swagger\"));"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ]
+        },
+        {
+          "name": "3.3 prod: описание API выключено → 404",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{dockerUrl}}/v3/api-docs",
+            "description": "springdoc.api-docs.enabled=false в профиле prod.",
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('статус 404', () => pm.expect(pm.response.code).to.be.oneOf([404]));"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ]
+        },
+        {
+          "name": "3.4 prod: Swagger UI выключен → 404",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{dockerUrl}}/swagger-ui/index.html",
+            "description": "springdoc.swagger-ui.enabled=false.",
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('статус 404', () => pm.expect(pm.response.code).to.be.oneOf([404]));"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ]
+        },
+        {
+          "name": "3.5 prod: Actuator не на основном порту → 404",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{dockerUrl}}/actuator/health",
+            "description": "management.server.port=9091 в prod: на порту приложения Actuator нет. Healthcheck compose и Prometheus ходят на app:9091 внутри сети.",
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('статус 404', () => pm.expect(pm.response.code).to.be.oneOf([404]));"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Задание 4. Типизированная конфигурация",
+      "description": "AppProperties (record, @ConfigurationProperties(prefix=\"app\"), @Validated): секрет JWT (@NotBlank, ≥ 32 символов), TTL токенов, адрес Open Library, каталог хранения, расписания. Компоненты получают их вместо @Value. Проверка отказа старта: запусти приложение без JWT_SECRET — в консоли сообщение о привязке с именем параметра app.jwt.secret, приложение не поднимается.",
+      "item": [
+        {
+          "name": "4.1 TTL токена из AppProperties",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/auth/login",
+            "description": "expiresIn = TTL access-токена из AppProperties в секундах (15 мин → 900).",
+            "auth": {
+              "type": "noauth"
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"username\": \"{{adminUsername}}\",\n  \"password\": \"{{adminPassword}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('статус 200', () => pm.expect(pm.response.code).to.be.oneOf([200]));",
+                  "pm.test('expiresIn 900 с', () => pm.expect(pm.response.json().expiresIn).to.eql(900));"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ]
+        },
+        {
+          "name": "4.2 Адрес Open Library из AppProperties",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/books/9780134685991/details",
+            "description": "RestClient собран с адресом и тайм-аутами из AppProperties: сведения приходят (200) или книги нет в каталоге (404)."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('статус 200/404', () => pm.expect(pm.response.code).to.be.oneOf([200, 404]));"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Задание 5. Мониторинг (Actuator)",
+      "description": "Открыты только health, info, metrics (в prod ещё prometheus). health — всем без деталей, детали и остальное — ADMIN. Пробы liveness/readiness; OpenLibraryHealthIndicator (UP/DOWN + responseTimeMs) не входит в readiness. info — версия и время сборки (build-info).",
+      "item": [
+        {
+          "name": "5.1 health без токена: только статус",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/actuator/health",
+            "description": "Аноним видит status, но не components.",
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('статус 200', () => pm.expect(pm.response.code).to.be.oneOf([200]));",
+                  "pm.test('UP без деталей', () => { const j = pm.response.json(); pm.expect(j.status).to.eql('UP'); pm.expect(j).to.not.have.property('components'); });"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ]
+        },
+        {
+          "name": "5.2 health с токеном ADMIN: все составляющие",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/actuator/health",
+            "description": "db, diskSpace, livenessState, readinessState и openLibrary с временем ответа."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('статус 200', () => pm.expect(pm.response.code).to.be.oneOf([200]));",
+                  "const c = pm.response.json().components;",
+                  "pm.test('есть db и openLibrary', () => pm.expect(c).to.include.keys('db', 'openLibrary'));",
+                  "pm.test('openLibrary: статус и время ответа', () => { pm.expect(['UP','DOWN']).to.include(c.openLibrary.status); pm.expect(c.openLibrary.details).to.have.property('responseTimeMs'); });"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ]
+        },
+        {
+          "name": "5.3 liveness",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/actuator/health/liveness",
+            "description": "Проба работоспособности.",
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('статус 200', () => pm.expect(pm.response.code).to.be.oneOf([200]));",
+                  "pm.test('UP', () => pm.expect(pm.response.json().status).to.eql('UP'));"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ]
+        },
+        {
+          "name": "5.4 readiness: без Open Library",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/actuator/health/readiness",
+            "description": "Группа readiness = readinessState + db: недоступность Open Library не снимает приложение с балансировки."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('статус 200', () => pm.expect(pm.response.code).to.be.oneOf([200]));",
+                  "const c = pm.response.json().components;",
+                  "pm.test('db и readinessState', () => pm.expect(c).to.include.keys('db', 'readinessState'));",
+                  "pm.test('openLibrary не входит', () => pm.expect(c).to.not.have.property('openLibrary'));"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ]
+        },
+        {
+          "name": "5.5 info: версия и время сборки",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/actuator/info",
+            "description": "build-info из spring-boot-maven-plugin."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('статус 200', () => pm.expect(pm.response.code).to.be.oneOf([200]));",
+                  "pm.test('build.version и build.time', () => pm.expect(pm.response.json().build).to.include.keys('version', 'time'));"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ]
+        },
+        {
+          "name": "5.6 info без токена → 401",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/actuator/info",
+            "description": "Детали — только ADMIN; ответ ProblemDetail, без редиректа на /login.",
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('статус 401', () => pm.expect(pm.response.code).to.be.oneOf([401]));",
+                  "pm.test('ProblemDetail', () => pm.expect(pm.response.headers.get('Content-Type')).to.include('problem+json'));"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ]
+        },
+        {
+          "name": "5.7 metrics библиотекарем → 403",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/actuator/metrics",
+            "description": "LIBRARIAN не ADMIN.",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{libToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('статус 403', () => pm.expect(pm.response.code).to.be.oneOf([403]));",
+                  "pm.test('ProblemDetail', () => pm.expect(pm.response.headers.get('Content-Type')).to.include('problem+json'));"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ]
+        },
+        {
+          "name": "5.8 Закрытая конечная точка env → 404",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/actuator/env",
+            "description": "management.endpoints.web.exposure.include=health,info,metrics: env не открыт по HTTP даже админу."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('статус 404', () => pm.expect(pm.response.code).to.be.oneOf([404]));"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Задание 6. Метрики",
+      "description": "LoanMetrics через MeterRegistry: library.loans.issued (Counter, тег category), library.loans.rejected (Counter, тег reason: overdue, limit, no_copies), library.loans.active (Gauge), library.openlibrary.requests (Timer в OpenLibraryClient, тег outcome).",
+      "item": [
+        {
+          "name": "6.1 issued{category=STUDENT} до выдачи",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/actuator/metrics/library.loans.issued?tag=category:STUDENT",
+            "description": "Запоминаем счётчик."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('статус 200/404', () => pm.expect(pm.response.code).to.be.oneOf([200, 404]));",
+                  "pm.collectionVariables.set('issuedBefore', pm.response.code === 200 ? pm.response.json().measurements.find(m => m.statistic === 'COUNT').value : 0);"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ]
+        },
+        {
+          "name": "6.2 Выдача книги читателю STUDENT",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/loans",
+            "description": "Успешная выдача увеличивает issued.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"cardNumber\": \"{{readerCard}}\",\n  \"isbn\": \"{{loanIsbn}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('статус 201', () => pm.expect(pm.response.code).to.be.oneOf([201]));"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ]
+        },
+        {
+          "name": "6.3 issued{category=STUDENT}: +1",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/actuator/metrics/library.loans.issued?tag=category:STUDENT",
+            "description": "Счётчик вырос на 1."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('статус 200', () => pm.expect(pm.response.code).to.be.oneOf([200]));",
+                  "const now = pm.response.json().measurements.find(m => ['COUNT','VALUE'].includes(m.statistic)).value;",
+                  "const before = Number(pm.collectionVariables.get('issuedBefore'));",
+                  "pm.test(`было ${before}, стало ${now}: +1`, () => pm.expect(now - before).to.eql(1));"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ]
+        },
+        {
+          "name": "6.4 rejected{reason=no_copies} до отказа",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/actuator/metrics/library.loans.rejected?tag=reason:no_copies",
+            "description": "Запоминаем."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('статус 200/404', () => pm.expect(pm.response.code).to.be.oneOf([200, 404]));",
+                  "pm.collectionVariables.set('rejectedBefore', pm.response.code === 200 ? pm.response.json().measurements.find(m => m.statistic === 'COUNT').value : 0);"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ]
+        },
+        {
+          "name": "6.5 Повторная выдача → 409",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/loans",
+            "description": "Экземпляров нет: отказ, бизнес-правило из ЛР 2.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"cardNumber\": \"{{readerCard}}\",\n  \"isbn\": \"{{loanIsbn}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('статус 409', () => pm.expect(pm.response.code).to.be.oneOf([409]));"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ]
+        },
+        {
+          "name": "6.6 rejected{reason=no_copies}: +1",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/actuator/metrics/library.loans.rejected?tag=reason:no_copies",
+            "description": "Отказ посчитан с причиной."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('статус 200', () => pm.expect(pm.response.code).to.be.oneOf([200]));",
+                  "const now = pm.response.json().measurements.find(m => ['COUNT','VALUE'].includes(m.statistic)).value;",
+                  "const before = Number(pm.collectionVariables.get('rejectedBefore'));",
+                  "pm.test(`было ${before}, стало ${now}: +1`, () => pm.expect(now - before).to.eql(1));"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ]
+        },
+        {
+          "name": "6.7 active (Gauge)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/actuator/metrics/library.loans.active",
+            "description": "Текущее число активных выдач (≥ 1: только что выдали)."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('статус 200', () => pm.expect(pm.response.code).to.be.oneOf([200]));",
+                  "pm.test('VALUE ≥ 1', () => pm.expect(pm.response.json().measurements[0].value).to.be.at.least(1));"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ]
+        },
+        {
+          "name": "6.8 Timer Open Library до запроса",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/actuator/metrics/library.openlibrary.requests",
+            "description": "Сколько раз уже обращались к Open Library."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('статус 200/404', () => pm.expect(pm.response.code).to.be.oneOf([200, 404]));",
+                  "pm.collectionVariables.set('timerBefore', pm.response.code === 200 ? pm.response.json().measurements.find(m => m.statistic === 'COUNT').value : 0);"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ]
+        },
+        {
+          "name": "6.9 Сведения о новой книге (запрос в Open Library)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/books/{{loanIsbn}}/details",
+            "description": "ISBN выдуман, его нет в кэше: приложение идёт в Open Library и получает 404 (outcome=not_found). Время замеряет Timer."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('статус 404/502/504', () => pm.expect(pm.response.code).to.be.oneOf([404, 502, 504]));"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ]
+        },
+        {
+          "name": "6.10 Timer: COUNT +1",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/actuator/metrics/library.openlibrary.requests",
+            "description": "COUNT, TOTAL_TIME и MAX; тег outcome."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('статус 200', () => pm.expect(pm.response.code).to.be.oneOf([200]));",
+                  "const now = pm.response.json().measurements.find(m => ['COUNT','VALUE'].includes(m.statistic)).value;",
+                  "const before = Number(pm.collectionVariables.get('timerBefore'));",
+                  "pm.test(`было ${before}, стало ${now}: +1`, () => pm.expect(now - before).to.eql(1));",
+                  "pm.test('тег outcome', () => pm.expect(pm.response.json().availableTags.map(t => t.tag)).to.include('outcome'));"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Задание 7. Журналирование",
+      "description": "RequestIdFilter (OncePerRequestFilter): X-Request-Id клиента (если безопасный) или новый UUID → MDC requestId, заголовок ответа, свойство requestId во всех ProblemDetail. Каждый запрос — одна строка журнала: метод, путь, код, длительность, requestId, пользователь. Пароли, токены и Authorization не пишутся. prod — JSON ECS: docker compose logs app --tail 5.",
+      "item": [
+        {
+          "name": "7.1 Без заголовка — новый UUID",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/books?size=1",
+            "description": "Фильтр сам выдаёт идентификатор."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('статус 200', () => pm.expect(pm.response.code).to.be.oneOf([200]));",
+                  "pm.test('X-Request-Id — UUID', () => pm.expect(pm.response.headers.get('X-Request-Id')).to.match(/^[0-9a-f-]{36}$/));"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ]
+        },
+        {
+          "name": "7.2 Свой X-Request-Id возвращается и есть в ProblemDetail",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "X-Request-Id",
+                "value": "lab9-{{runId}}"
+              }
+            ],
+            "url": "{{baseUrl}}/api/books/9780000000002",
+            "description": "Ошибка 404: requestId в теле совпадает с заголовком. По нему строку легко найти в журнале."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('статус 404', () => pm.expect(pm.response.code).to.be.oneOf([404]));",
+                  "pm.test('ProblemDetail', () => pm.expect(pm.response.headers.get('Content-Type')).to.include('problem+json'));",
+                  "pm.test('заголовок вернулся', () => pm.expect(pm.response.headers.get('X-Request-Id')).to.eql('lab9-' + pm.collectionVariables.get('runId')));",
+                  "pm.test('requestId в теле', () => pm.expect(pm.response.json().requestId).to.eql('lab9-' + pm.collectionVariables.get('runId')));"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ]
+        },
+        {
+          "name": "7.3 Небезопасный идентификатор заменяется",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "X-Request-Id",
+                "value": "bad id xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+              }
+            ],
+            "url": "{{baseUrl}}/api/books?size=1",
+            "description": "Пробелы и длина > 64 — заменяется на UUID (защита журнала от подделки строк)."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('статус 200', () => pm.expect(pm.response.code).to.be.oneOf([200]));",
+                  "pm.test('заменён на UUID', () => pm.expect(pm.response.headers.get('X-Request-Id')).to.match(/^[0-9a-f-]{36}$/));"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ]
+        },
+        {
+          "name": "7.4 requestId и в отказе Spring Security (401)",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "X-Request-Id",
+                "value": "lab9-401-{{runId}}"
+              }
+            ],
+            "url": "{{baseUrl}}/api/readers",
+            "description": "Фильтр стоит раньше цепочки безопасности.",
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('статус 401', () => pm.expect(pm.response.code).to.be.oneOf([401]));",
+                  "pm.test('ProblemDetail', () => pm.expect(pm.response.headers.get('Content-Type')).to.include('problem+json'));",
+                  "pm.test('requestId в 401', () => pm.expect(pm.response.json().requestId).to.eql('lab9-401-' + pm.collectionVariables.get('runId')));"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ]
+        },
+        {
+          "name": "7.5 То же в контейнере (prod)",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "X-Request-Id",
+                "value": "lab9-docker-{{runId}}"
+              }
+            ],
+            "url": "{{dockerUrl}}/api/books/9780000000002",
+            "description": "В prod журнал JSON: найди в docker compose logs app строку с этим requestId.",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{dockerToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('статус 404', () => pm.expect(pm.response.code).to.be.oneOf([404]));",
+                  "pm.test('заголовок вернулся', () => pm.expect(pm.response.headers.get('X-Request-Id')).to.eql('lab9-docker-' + pm.collectionVariables.get('runId')));"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Задание 8. Корректная остановка",
+      "description": "server.shutdown=graceful, spring.lifecycle.timeout-per-shutdown-phase=20s. Ручная проверка: запусти 8.1 (пакет из 10 ISBN, несколько секунд) и сразу в терминале docker compose stop app — запрос завершается 200, в журнале «Commencing graceful shutdown … Graceful shutdown complete». Затем docker compose start app.",
+      "item": [
+        {
+          "name": "8.1 Долгий пакетный запрос к контейнеру",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{dockerUrl}}/api/books/details/batch",
+            "description": "10 ISBN параллельно (ЛР 7, задание 2).",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{dockerToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"isbns\": [\n    \"9780134685991\",\n    \"9785446109149\",\n    \"9785446109606\",\n    \"9785170906302\",\n    \"9785446111012\",\n    \"9781617294545\",\n    \"9780596009205\",\n    \"9780132350884\",\n    \"9780201633610\",\n    \"9781111111110\"\n  ]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('статус 200', () => pm.expect(pm.response.code).to.be.oneOf([200]));",
+                  "pm.test('10 результатов', () => pm.expect(pm.response.json()).to.have.length(10));"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Дополнительное задание. Prometheus и Grafana",
+      "description": "micrometer-registry-prometheus, /actuator/prometheus на порту управления; Prometheus (monitoring/prometheus.yml) опрашивает app:9091 каждые 15 с; Grafana с готовой панелью (monitoring/grafana): RPS, p95, доля 5xx, выдачи по категориям. Открой {{grafanaUrl}} в браузере (логин admin, пароль GRAFANA_ADMIN_PASSWORD из .env).",
+      "item": [
+        {
+          "name": "Д.1 Prometheus: цель library в состоянии up",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{promUrl}}/api/v1/targets",
+            "description": "Prometheus видит приложение и успешно его опрашивает.",
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('статус 200', () => pm.expect(pm.response.code).to.be.oneOf([200]));",
+                  "const t = pm.response.json().data.activeTargets.find(x => x.labels.job === 'library');",
+                  "pm.test('цель library есть', () => pm.expect(t).to.be.an('object'));",
+                  "pm.test('health up', () => pm.expect(t.health).to.eql('up'));",
+                  "pm.test('интервал 15s', () => pm.expect(t.discoveredLabels.__scrape_interval__).to.eql('15s'));"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ]
+        },
+        {
+          "name": "Д.2 Prometheus: метрика выдач по категориям",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{promUrl}}/api/v1/query?query=library_loans_issued_total",
+            "description": "Те же счётчики, что в задании 6, только из контейнера: сырые данные для панели «выдачи по категориям».",
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('статус 200', () => pm.expect(pm.response.code).to.be.oneOf([200]));",
+                  "pm.test('success', () => pm.expect(pm.response.json().status).to.eql('success'));"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ]
+        },
+        {
+          "name": "Д.3 Prometheus: p95 времени ответа",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{promUrl}}/api/v1/query?query=histogram_quantile(0.95, sum by (le) (rate(http_server_requests_seconds_bucket[5m])))",
+            "description": "Запрос панели «95-й процентиль»: работает, потому что включены гистограммы http.server.requests.",
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('статус 200', () => pm.expect(pm.response.code).to.be.oneOf([200]));",
+                  "pm.test('success', () => pm.expect(pm.response.json().status).to.eql('success'));"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ]
+        },
+        {
+          "name": "Д.4 Grafana жива",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{grafanaUrl}}/api/health",
+            "description": "Grafana поднята и видит свою БД.",
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('статус 200', () => pm.expect(pm.response.code).to.be.oneOf([200]));",
+                  "pm.test('database ok', () => pm.expect(pm.response.json().database).to.eql('ok'));"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}
